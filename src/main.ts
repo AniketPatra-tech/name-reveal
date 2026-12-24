@@ -14,17 +14,19 @@ canvas.height = H;
 const NAME = "SARANYA";
 const LETTERS = "SARANYA";
 
-const CELL_W = 6;
-const CELL_H = 8;
+// Smaller letters = more facial detail.
+const CELL_W = 5;
+const CELL_H = 6;
 
 const COLS = Math.floor(W / CELL_W);
 const ROWS = Math.floor(H / CELL_H);
 const TOTAL = COLS * ROWS;
 
-const GATHER_DURATION = 2.2;
-const NAME_HOLD = 1.8;
-const TRANSITION_DURATION = 1.6;
-const DISSOLVE_DURATION = 1.5;
+// Animation timing in seconds.
+const GATHER_DURATION = 1.8;
+const NAME_HOLD = 0.35;
+const TRANSITION_DURATION = 2.8;
+const DISSOLVE_DURATION = 2.2;
 
 const TAU = Math.PI * 2;
 
@@ -52,6 +54,7 @@ function smoother(v: number) {
 // ========================================
 
 const background = document.createElement("canvas");
+
 background.width = W;
 background.height = H;
 
@@ -78,10 +81,26 @@ function glow(
   bg.fillRect(0, 0, W, H);
 }
 
-glow(W * 0.24, H * 0.42, 480, "rgba(95,48,133,0.38)");
-glow(W * 0.78, H * 0.65, 420, "rgba(145,52,91,0.25)");
+glow(
+  W * 0.24,
+  H * 0.42,
+  480,
+  "rgba(95,48,133,0.38)"
+);
+
+glow(
+  W * 0.78,
+  H * 0.65,
+  420,
+  "rgba(145,52,91,0.25)"
+);
+
+// ========================================
+// VIGNETTE — NAME REVEAL ONLY
+// ========================================
 
 const vignette = document.createElement("canvas");
+
 vignette.width = W;
 vignette.height = H;
 
@@ -102,7 +121,7 @@ vctx.fillRect(0, 0, W, H);
 // AMBIENT STARS
 // ========================================
 
-const stars = Array.from({ length: 95 }, () => ({
+const stars = Array.from({ length: 75 }, () => ({
   x: random(0, W),
   y: random(0, H),
   size: random(0.5, 1.5),
@@ -111,11 +130,13 @@ const stars = Array.from({ length: 95 }, () => ({
   pink: Math.random() > 0.5,
 }));
 
-function drawStars(t: number) {
+function drawStars(t: number, opacity = 1) {
   for (const s of stars) {
     ctx.globalAlpha =
-      0.12 + 0.35 *
-      (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+      opacity * (
+        0.12 + 0.3 *
+        (0.5 + 0.5 * Math.sin(t * s.speed + s.phase))
+      );
 
     const x = s.x + Math.sin(t * 0.22 + s.phase) * 5;
     const y = s.y + Math.cos(t * 0.19 + s.phase) * 7;
@@ -131,107 +152,14 @@ function drawStars(t: number) {
 }
 
 // ========================================
-// LETTER ATLAS
-// ========================================
-
-const PALETTE = [
-  [100, 78, 150],
-  [151, 116, 212],
-  [196, 153, 239],
-  [240, 184, 218],
-  [255, 215, 197],
-  [255, 239, 222],
-  [112, 153, 212],
-  [153, 209, 230],
-  [151, 191, 153],
-  [223, 172, 123],
-  [205, 111, 150],
-  [235, 235, 250],
-];
-
-const atlas = document.createElement("canvas");
-
-atlas.width = LETTERS.length * CELL_W;
-atlas.height = PALETTE.length * CELL_H;
-
-const actx = atlas.getContext("2d")!;
-
-actx.font = "bold 8px monospace";
-actx.textAlign = "center";
-actx.textBaseline = "middle";
-
-PALETTE.forEach(([r, g, b], p) => {
-  actx.fillStyle = `rgb(${r},${g},${b})`;
-
-  for (let i = 0; i < LETTERS.length; i++) {
-    actx.fillText(
-      LETTERS[i],
-      i * CELL_W + CELL_W / 2,
-      p * CELL_H + CELL_H / 2
-    );
-  }
-});
-
-const colorCache = new Uint8Array(4096);
-
-for (let r = 0; r < 16; r++) {
-  for (let g = 0; g < 16; g++) {
-    for (let b = 0; b < 16; b++) {
-      let best = 0;
-      let distance = Infinity;
-
-      PALETTE.forEach(([pr, pg, pb], index) => {
-        const d =
-          (r * 17 - pr) ** 2 +
-          (g * 17 - pg) ** 2 +
-          (b * 17 - pb) ** 2;
-
-        if (d < distance) {
-          distance = d;
-          best = index;
-        }
-      });
-
-      colorCache[(r << 8) | (g << 4) | b] = best;
-    }
-  }
-}
-
-function paletteIndex(r: number, g: number, b: number) {
-  return colorCache[
-    ((r >> 4) << 8) |
-    ((g >> 4) << 4) |
-    (b >> 4)
-  ];
-}
-
-function drawLetter(
-  x: number,
-  y: number,
-  letter: number,
-  color: number
-) {
-  ctx.drawImage(
-    atlas,
-    letter * CELL_W,
-    color * CELL_H,
-    CELL_W,
-    CELL_H,
-    x,
-    y,
-    CELL_W,
-    CELL_H
-  );
-}
-
-// ========================================
 // NAME SHAPE MASK
 // ========================================
 
-// The large text is drawn ONLY on an invisible
-// sampling canvas. It is never displayed directly.
+// The large name is never displayed directly.
+// It is used only to determine letter positions.
 
 const mask = document.createElement("canvas");
+
 mask.width = W;
 mask.height = H;
 
@@ -279,6 +207,14 @@ const nameColors = [
 
 const NAME_STEP = 5;
 
+function pickLetter() {
+  return LETTERS[Math.floor(random(0, LETTERS.length))];
+}
+
+function pickNameColor() {
+  return nameColors[Math.floor(random(0, nameColors.length))];
+}
+
 for (let y = 0; y < H; y += NAME_STEP) {
   for (let x = 0; x < W; x += NAME_STEP) {
     const index = (y * W + x) * 4;
@@ -298,11 +234,8 @@ for (let y = 0; y < H; y += NAME_STEP) {
       exitX: random(-100, 100),
       exitY: random(-80, 80),
 
-      letter: LETTERS[Math.floor(random(0, LETTERS.length))],
-
-      color: nameColors[
-        Math.floor(random(0, nameColors.length))
-      ],
+      letter: pickLetter(),
+      color: pickNameColor(),
 
       size: random(5, 8),
       phase: random(0, TAU),
@@ -311,16 +244,21 @@ for (let y = 0; y < H; y += NAME_STEP) {
   }
 }
 
-// Additional floating letters around the name.
+// ========================================
+// FLOATING LETTERS
+// ========================================
 
-const floatingLetters = Array.from({ length: 110 }, () => ({
-  x: random(0, W),
-  y: random(0, H),
-  phase: random(0, TAU),
-  size: random(7, 12),
-  letter: LETTERS[Math.floor(random(0, LETTERS.length))],
-  color: nameColors[Math.floor(random(0, nameColors.length))],
-}));
+const floatingLetters = Array.from(
+  { length: 90 },
+  () => ({
+    x: random(0, W),
+    y: random(0, H),
+    phase: random(0, TAU),
+    size: random(7, 12),
+    letter: pickLetter(),
+    color: pickNameColor(),
+  })
+);
 
 function drawFloatingLetters(t: number, opacity: number) {
   ctx.textAlign = "center";
@@ -335,11 +273,16 @@ function drawFloatingLetters(t: number, opacity: number) {
 
     ctx.fillStyle = p.color;
     ctx.font = `${p.size}px monospace`;
+
     ctx.fillText(p.letter, x, y);
   }
 
   ctx.globalAlpha = 1;
 }
+
+// ========================================
+// NAME FORMATION AND DISINTEGRATION
+// ========================================
 
 function drawName(
   elapsed: number,
@@ -348,48 +291,39 @@ function drawName(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  const t = elapsed;
-
   for (const p of nameParticles) {
     const gather = smoother(
       (elapsed / GATHER_DURATION - p.delay) /
       (1 - p.delay)
     );
 
-    // Curved movement into the actual name shape.
-
     const dx = p.targetX - p.originX;
     const dy = p.targetY - p.originY;
 
     const curve = Math.sin(gather * Math.PI) * 0.24;
 
-    let x =
-      mix(p.originX, p.targetX, gather) - dy * curve;
+    let x = mix(p.originX, p.targetX, gather) - dy * curve;
+    let y = mix(p.originY, p.targetY, gather) + dx * curve;
 
-    let y =
-      mix(p.originY, p.targetY, gather) + dx * curve;
+    x += Math.sin(elapsed * 1.5 + p.phase) *
+      8 * (1 - gather);
 
-    // Gentle motion while the letters are scattered.
+    y += Math.cos(elapsed * 1.2 + p.phase) *
+      8 * (1 - gather);
 
-    x += Math.sin(t * 1.5 + p.phase) * 8 * (1 - gather);
-    y += Math.cos(t * 1.2 + p.phase) * 8 * (1 - gather);
-
-    // Very subtle shimmer while holding the name.
-
-    x += Math.sin(t * 1.3 + p.phase) * 0.35 * gather;
-    y += Math.cos(t * 1.1 + p.phase) * 0.35 * gather;
-
-    // Disperse into the video.
+    x += Math.sin(elapsed * 1.3 + p.phase) * 0.35 * gather;
+    y += Math.cos(elapsed * 1.1 + p.phase) * 0.35 * gather;
 
     const exit = smooth(
-      (transition - p.delay * 0.5) / (1 - p.delay * 0.5)
+      (transition - p.delay * 0.5) /
+      (1 - p.delay * 0.5)
     );
 
     x += p.exitX * exit;
     y += p.exitY * exit;
 
     const shimmer =
-      0.9 + 0.1 * Math.sin(t * 2 + p.phase);
+      0.9 + 0.1 * Math.sin(elapsed * 2 + p.phase);
 
     ctx.globalAlpha =
       (0.45 + gather * 0.55) *
@@ -410,6 +344,7 @@ function drawName(
 // ========================================
 
 const sample = document.createElement("canvas");
+
 sample.width = COLS;
 sample.height = ROWS;
 
@@ -420,11 +355,13 @@ const sampleCtx = sample.getContext("2d", {
 type Pixel = {
   x: number;
   y: number;
+
   letter: number;
-  color: number;
+
   r: number;
   g: number;
   b: number;
+
   brightness: number;
   reveal: number;
   dissolve: number;
@@ -447,13 +384,16 @@ const pixels: Pixel[] = Array.from(
 
       letter: Math.floor(random(0, LETTERS.length)),
 
-      color: 0,
       r: 0,
       g: 0,
       b: 0,
+
       brightness: 0,
 
-      reveal: clamp(distance * 0.7 + random(0, 0.3)),
+      reveal: clamp(
+        distance * 0.7 + random(0, 0.3)
+      ),
+
       dissolve: random(0, 1),
     };
   }
@@ -462,10 +402,21 @@ const pixels: Pixel[] = Array.from(
 let lastVideoTime = -1;
 let videoReady = false;
 
-function sampleVideo() {
-  if (video.readyState < 2 || !video.videoWidth) return;
+// ========================================
+// ORIGINAL RGB COLOR SAMPLING
+// ========================================
 
-  if (video.currentTime === lastVideoTime) return;
+function sampleVideo() {
+  if (
+    video.readyState < 2 ||
+    !video.videoWidth
+  ) {
+    return;
+  }
+
+  if (video.currentTime === lastVideoTime) {
+    return;
+  }
 
   const delta = lastVideoTime < 0
     ? 0
@@ -473,6 +424,7 @@ function sampleVideo() {
 
   lastVideoTime = video.currentTime;
 
+  // Preserve the original video aspect ratio.
   const scale = Math.min(
     W / video.videoWidth,
     H / video.videoHeight
@@ -481,7 +433,7 @@ function sampleVideo() {
   const sw = video.videoWidth * scale / CELL_W;
   const sh = video.videoHeight * scale / CELL_H;
 
-  sampleCtx.fillStyle = "#000";
+  sampleCtx.fillStyle = "#000000";
   sampleCtx.fillRect(0, 0, COLS, ROWS);
 
   sampleCtx.drawImage(
@@ -496,11 +448,10 @@ function sampleVideo() {
     0, 0, COLS, ROWS
   ).data;
 
-  // Time-based smoothing, rather than frame-based.
-  // Fast motion remains responsive.
-
+  // Very light temporal smoothing.
+  // No palette, tint, saturation or brightness filters.
   const blend = videoReady
-    ? 1 - Math.exp(-Math.max(delta, 1 / 60) * 45)
+    ? 1 - Math.exp(-Math.max(delta, 1 / 60) * 80)
     : 1;
 
   for (let i = 0; i < TOTAL; i++) {
@@ -511,17 +462,29 @@ function sampleVideo() {
     p.g += (data[offset + 1] - p.g) * blend;
     p.b += (data[offset + 2] - p.b) * blend;
 
-    p.brightness =
-      (p.r * 0.2126 + p.g * 0.7152 + p.b * 0.0722) / 255;
-
-    p.color = paletteIndex(
-      Math.round(p.r),
-      Math.round(p.g),
-      Math.round(p.b)
-    );
+    p.brightness = (
+      p.r * 0.2126 +
+      p.g * 0.7152 +
+      p.b * 0.0722
+    ) / 255;
   }
 
   videoReady = true;
+}
+
+// ========================================
+// ORIGINAL COLOR LETTER RENDERING
+// ========================================
+
+function drawLetter(p: Pixel) {
+  ctx.fillStyle =
+    `rgb(${Math.round(p.r)},${Math.round(p.g)},${Math.round(p.b)})`;
+
+  ctx.fillText(
+    LETTERS[p.letter],
+    p.x + CELL_W / 2,
+    p.y + CELL_H / 2
+  );
 }
 
 // ========================================
@@ -534,10 +497,12 @@ function drawLetterVideo(
 ) {
   if (!videoReady) return;
 
-  for (const p of pixels) {
-    if (p.brightness < 0.035) continue;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `bold ${CELL_H}px monospace`;
 
-    // Soft reveal instead of abrupt cell switching.
+  for (const p of pixels) {
+    if (p.brightness < 0.015) continue;
 
     const revealAlpha = smooth(
       (reveal - p.reveal + 0.12) / 0.12
@@ -553,12 +518,8 @@ function drawLetterVideo(
 
     ctx.globalAlpha = opacity;
 
-    drawLetter(
-      p.x,
-      p.y,
-      p.letter,
-      p.color
-    );
+    // Every letter uses its sampled video color.
+    drawLetter(p);
   }
 
   ctx.globalAlpha = 1;
@@ -568,15 +529,18 @@ function drawLetterVideo(
 // ORBITAL PARTICLES
 // ========================================
 
-const orbitParticles = Array.from({ length: 28 }, () => ({
-  angle: random(0, TAU),
-  radius: random(100, 330),
-  speed: random(0.04, 0.12),
-  size: random(0.6, 1.4),
-}));
+const orbitParticles = Array.from(
+  { length: 24 },
+  () => ({
+    angle: random(0, TAU),
+    radius: random(100, 330),
+    speed: random(0.04, 0.12),
+    size: random(0.6, 1.4),
+  })
+);
 
-function drawOrbit(t: number) {
-  ctx.globalAlpha = 0.35;
+function drawOrbit(t: number, opacity = 1) {
+  ctx.globalAlpha = 0.3 * opacity;
   ctx.fillStyle = "#e7bbff";
 
   for (const p of orbitParticles) {
@@ -614,6 +578,10 @@ function changePhase(next: Phase, now: number) {
   phase = next;
   phaseStart = now;
 }
+
+// ========================================
+// VIDEO PLAYBACK
+// ========================================
 
 async function startVideo() {
   if (videoRequested) return;
@@ -658,11 +626,23 @@ function render(now: number) {
   const elapsed = (now - phaseStart) / 1000;
 
   ctx.globalAlpha = 1;
-  ctx.drawImage(background, 0, 0);
 
-  drawStars(t);
+  // Black background during video playback.
+  // This prevents artificial purple color blending.
+  if (phase === "playing" || phase === "dissolve") {
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    ctx.drawImage(background, 0, 0);
+  }
 
-  // 01. Scattered letters form SARANYA.
+  if (phase === "gather" || phase === "hold") {
+    drawStars(t);
+  }
+
+  // ----------------------------------------
+  // 01. Scattered letters form SARANYA
+  // ----------------------------------------
 
   if (phase === "gather") {
     drawFloatingLetters(t, 1);
@@ -674,16 +654,13 @@ function render(now: number) {
     }
   }
 
-  // 02. Keep the complete name visible.
+  // ----------------------------------------
+  // 02. Very short name hold
+  // ----------------------------------------
 
   else if (phase === "hold") {
     drawFloatingLetters(t, 0.65);
-
-    drawName(
-      GATHER_DURATION + elapsed,
-      0
-    );
-
+    drawName(GATHER_DURATION + elapsed, 0);
     drawOrbit(t);
 
     if (elapsed >= NAME_HOLD) {
@@ -695,7 +672,9 @@ function render(now: number) {
     }
   }
 
-  // 03. The name disperses into the video.
+  // ----------------------------------------
+  // 03. Name transforms into the video
+  // ----------------------------------------
 
   else if (phase === "transition") {
     sampleVideo();
@@ -712,19 +691,20 @@ function render(now: number) {
     );
 
     drawFloatingLetters(t, 1 - progress);
-    drawOrbit(t);
+    drawOrbit(t, 1 - progress);
 
     if (progress >= 1) {
       changePhase("playing", now);
     }
   }
 
-  // 04. Smooth moving portrait made of letters.
+  // ----------------------------------------
+  // 04. Original-color letter video
+  // ----------------------------------------
 
   else if (phase === "playing") {
     sampleVideo();
     drawLetterVideo(1, 0);
-    drawOrbit(t);
 
     if (
       video.ended ||
@@ -737,7 +717,9 @@ function render(now: number) {
     }
   }
 
-  // 05. Dissolve and restart.
+  // ----------------------------------------
+  // 05. Dissolve and restart
+  // ----------------------------------------
 
   else if (phase === "dissolve") {
     sampleVideo();
@@ -747,22 +729,32 @@ function render(now: number) {
     );
 
     drawLetterVideo(1, progress);
-    drawOrbit(t);
 
     if (progress >= 1) {
       reset(now);
     }
   }
 
+  // Vignette only during the opening reveal.
+  if (phase === "gather" || phase === "hold") {
+    ctx.globalAlpha = 1;
+    ctx.drawImage(vignette, 0, 0);
+  }
+
   ctx.globalAlpha = 1;
-  ctx.drawImage(vignette, 0, 0);
 
   requestAnimationFrame(render);
 }
 
+// ========================================
+// INITIALIZATION
+// ========================================
+
 video.loop = false;
 video.muted = true;
 video.playsInline = true;
+video.preload = "auto";
+
 video.pause();
 
 requestAnimationFrame(render);
