@@ -1,35 +1,40 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0" />
 
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
-    />
+  <title>Ananya</title>
+</head>
 
-    <meta name="theme-color" content="#08060f" />
+<body>
+  <canvas id="canvas"></canvas>
 
-    <title>Stardust Memory</title>
-  </head>
+  <video
+    id="video"
+    src="/videos/ascii.mp4"
+    preload="auto"
+    muted
+    playsinline
+    hidden
+  ></video>
 
-  <body>
-    <main class="stage">
-      <canvas
-        id="canvas"
-        aria-label="Saranya cinematic letter animation"
-      ></canvas>
+  <audio
+    id="song"
+    src="/music/song.mp3"
+    preload="auto"
+  ></audio>
 
-      <video
-        id="video"
-        src="/videos/saranya.mp4"
-        preload="auto"
-        muted
-        playsinline
-        hidden
-      ></video>
-    </main>
+  <div id="start-screen">
+    <button id="start-button" type="button">
+      <span class="play-icon">▶</span>
+      Start Experience
+    </button>
 
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+    <p id="status">Sound on for the best experience</p>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
 </html>
